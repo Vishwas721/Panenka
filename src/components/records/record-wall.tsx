@@ -81,7 +81,7 @@ export function buildRecords(squad: PlayerInsight[]): RecordEntry[] {
     ["s-r7", "Longest 7+ rating run", "rating", (i) => i.profile.streaks.rating7.best, String, "games"],
     ["s-unbeaten", "Longest unbeaten run", "win", (i) => i.profile.streaks.unbeaten.best, String, "games"],
     ["c-hat", "Most hat-tricks", "goals", (i) => i.profile.hauls.goals.three + i.profile.hauls.goals.four + i.profile.hauls.goals.fivePlus, String, "hat-tricks"],
-    ["c-nines", "Most 9+ ratings", "rating", (i) => i.profile.rating.ninePlus, String, "games"],
+    ["c-sevens", "Most 7+ ratings", "rating", (i) => i.profile.rating.sevenPlus, String, "games"],
     ["c-win", "Best win rate", "win", (i) => (i.profile.record.known >= 5 ? i.profile.record.winRate : null), (n) => fmtPct(n), "won · 5+"],
     ["c-keywords", "Most keywords unlocked", "motm", (i) => i.keywords.unlocked.length, String, "keywords"],
   ];

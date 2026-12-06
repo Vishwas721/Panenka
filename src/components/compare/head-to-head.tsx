@@ -25,7 +25,7 @@ export const DUEL_METRICS: Metric[] = [
   { group: "Ratings", label: "Average rating", get: (i) => i.profile.rating.avg, fmt: fmtRating },
   { group: "Ratings", label: "Last-5 form", get: (i) => i.profile.rating.last5, fmt: fmtRating },
   { group: "Ratings", label: "Best rating", get: (i) => i.profile.rating.best, fmt: fmtRating },
-  { group: "Ratings", label: "8.0+ games", get: (i) => i.profile.rating.eightPlus, fmt: int },
+  { group: "Ratings", label: "7.0+ games", get: (i) => i.profile.rating.sevenPlus, fmt: int },
   { group: "Ratings", label: "Rating spread", get: (i) => i.profile.rating.stdDev, fmt: (n) => fmtNum(n, 2), lowerIsBetter: true },
   { group: "Output", label: "Appearances", get: (i) => i.profile.apps, fmt: int },
   { group: "Output", label: "Goals", get: (i) => i.profile.goals, fmt: int },

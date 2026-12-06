@@ -825,7 +825,7 @@ function Records({ insight }: { insight: P }) {
             <Stat label="One-goal winners" value={p.record.matchWinners} size="sm" sub="scored in 1-goal wins" />
             <Stat label="Bounce-backs" value={p.bounceBacks} size="sm" sub="+2 rating on last game" />
             <Stat label="Super-sub" value={`${p.superSub.goals}G ${p.superSub.assists}A`} size="sm" sub={`${p.superSub.motm} MOTM off the bench`} />
-            <Stat label="Silent 9s" value={p.silentMaestro} size="sm" sub="9+ without G/A" />
+            <Stat label="Silent 7s" value={p.silentMaestro} size="sm" sub="7+ without G/A" />
             <Stat label="Clean sheets" value={p.defence.cleanSheets} size="sm" sub={`best run ${p.streaks.cleanSheet.best}`} />
             <Stat label="Conceded / game" value={fmtNum(p.defence.concededPerApp)} size="sm" sub={`${p.defence.games} games on the pitch`} />
             <Stat label="Opponents scored v" value={`${p.distinct.opponentsScoredAgainst}/${p.distinct.opponents}`} size="sm" />

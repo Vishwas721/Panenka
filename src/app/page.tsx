@@ -87,7 +87,7 @@ export default async function DashboardPage() {
     board(squad, "goals", "Golden Boot", "goals", "--goals", "G", (i) => i.profile.goals, String, (i) => `${i.profile.apps} apps · ${i.profile.perApp?.goals.toFixed(2) ?? "—"} per game`),
     board(squad, "assists", "Playmaker", "assists", "--assists", "A", (i) => i.profile.assists, String, (i) => `${i.profile.hauls.assistedIn} games with an assist`),
     board(squad, "motm", "Star Man", "man of the match", "--motm", "★", (i) => i.profile.motm, String, (i) => `${Math.round((i.profile.perApp?.motm ?? 0) * 100)}% of appearances`),
-    board(squad, "rating", "Highest Rated", "5+ rated apps", "--rating", "", (i) => (i.profile.rating.rated >= 5 ? i.profile.rating.avg : null), (v) => v.toFixed(2), (i) => `best ${fmtRating(i.profile.rating.best)} · ${i.profile.rating.eightPlus} games 8+`),
+    board(squad, "rating", "Highest Rated", "5+ rated apps", "--rating", "", (i) => (i.profile.rating.rated >= 5 ? i.profile.rating.avg : null), (v) => v.toFixed(2), (i) => `best ${fmtRating(i.profile.rating.best)} · ${i.profile.rating.sevenPlus} games 7+`),
     board(squad, "form", "In Form", "last five", "--primary", "", (i) => (i.profile.rating.rated >= 3 ? i.profile.rating.last5 : null), (v) => v.toFixed(1), (i) => {
       const d = (i.profile.rating.last5 ?? 0) - (i.profile.rating.avg ?? 0);
       return `${d >= 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(2)} vs career`;

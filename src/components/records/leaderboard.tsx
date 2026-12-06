@@ -29,8 +29,8 @@ export interface LeaderRow {
   motm: number;
   avg: number | null;
   best: number | null;
+  sevens: number;
   eights: number;
-  nines: number;
   braces: number;
   hattricks: number;
   w: number;
@@ -65,8 +65,8 @@ const COLS: Col[] = [
   { key: "motm", label: "★", title: "Man of the Match", tone: "text-motm" },
   { key: "avg", label: "Avg", title: "Average rating", render: (r) => <RatingPill rating={r.avg} size="sm" /> },
   { key: "best", label: "Best", title: "Best rating", render: (r) => fmtRating(r.best) },
+  { key: "sevens", label: "7+", title: "7.0+ ratings" },
   { key: "eights", label: "8+", title: "8.0+ ratings" },
-  { key: "nines", label: "9+", title: "9.0+ ratings" },
   { key: "braces", label: "2G", title: "Braces" },
   { key: "hattricks", label: "3G+", title: "Hat-tricks or better" },
   { key: "w", label: "W", title: "Wins", tone: "text-win" },
