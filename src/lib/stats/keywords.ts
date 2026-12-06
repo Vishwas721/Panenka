@@ -21,7 +21,7 @@ export type Family =
   | "goals" | "assists" | "ga" | "apps" | "motm" | "hauls" | "streaks" | "rating"
   | "rates" | "results" | "minutes" | "bench" | "venue" | "opponents" | "career"
   | "clutch" | "calendar" | "attributes" | "archetype" | "feat" | "squad" | "rivalry"
-  | "competition" | "season" | "month" | "defence";
+  | "competition" | "season" | "month" | "defence" | "midfield";
 
 export const FAMILY_LABELS: Record<Family, string> = {
   goals: "Goalscoring",
@@ -50,6 +50,7 @@ export const FAMILY_LABELS: Record<Family, string> = {
   season: "Season Awards",
   month: "Monthly Awards",
   defence: "Defending",
+  midfield: "Midfield",
 };
 
 export interface KeywordDef {
@@ -108,6 +109,13 @@ const autoRarity = (i: number, n: number): Rarity => {
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const p = (c: KeywordContext) => c.profile;
 const gate = (ok: boolean, v: number | null | undefined) => (ok && v !== null && v !== undefined ? v : null);
+const DEFENSIVE = ["GK", "CB", "LB", "RB", "CDM"];
+const MIDFIELD = ["CDM", "CM", "CAM"];
+/** The metric only counts for players whose position is one of `roles`. */
+const onlyFor = (c: KeywordContext, roles: string[], f: () => number | null) => (roles.includes(c.position ?? "") ? f() : null);
+/** Started, or played 60+ minutes: enough to share credit for the defending. */
+const onPitch = (t: TimelinePoint) => t.started || (t.minutes ?? 0) >= 60;
+const ratedAtLeast = (c: KeywordContext, r: number) => p(c).timeline.filter((t) => (t.rating ?? 0) >= r).length;
 
 const LADDERS: Ladder[] = [
   {
@@ -198,12 +206,12 @@ const LADDERS: Ladder[] = [
   {
     id: "rating7-streak", family: "streaks", describe: (t) => `Rate 7.0+ in ${t} consecutive rated games`,
     metric: (c) => p(c).streaks.rating7.best,
-    steps: [[3, "Solid Run"], [5, "Dependable"], [7, "Reliable Seven"], [10, "Clockwork"], [15, "Unshakeable"], [20, "Rock of Ages"], [30, "Never Below Seven"]],
+    steps: [[2, "Solid Run"], [3, "Dependable"], [4, "Reliable Seven"], [5, "Clockwork"], [7, "Unshakeable"], [10, "Never Below Seven"]],
   },
   {
     id: "rating8-streak", family: "streaks", describe: (t) => `Rate 8.0+ in ${t} consecutive rated games`,
     metric: (c) => p(c).streaks.rating8.best,
-    steps: [[2, "Purple Patch"], [3, "Elite Run"], [5, "Golden Spell"], [7, "Peak Era"], [10, "Ascendant"]],
+    steps: [[2, "Purple Patch"], [3, "Elite Run"], [4, "Golden Spell"], [5, "Peak Era"]],
   },
   {
     id: "unbeaten-streak", family: "results", describe: (t) => `Go ${t} appearances without losing`,
@@ -215,30 +223,31 @@ const LADDERS: Ladder[] = [
     metric: (c) => p(c).streaks.winning.best,
     steps: [[3, "Winning Habit"], [5, "Five-Win Spree"], [7, "Seven Straight"], [10, "Ten-Win Machine"], [15, "Juggernaut"], [20, "Dynasty"]],
   },
+  // Calibrated to eFootball: 6.0 is decent, 7.0 a great game, 8.5 a hat-trick night, 9.0 the ceiling.
   {
     id: "avg-rating", family: "rating", describe: (t) => `Average ${t.toFixed(1)}+ across at least 5 rated games`,
     metric: (c) => gate(p(c).rating.rated >= 5, p(c).rating.avg),
-    steps: [[6.0, "Squad Level"], [6.3, "Solid Pro"], [6.5, "Dependable Pro"], [6.8, "Above Par"], [7.0, "Seven Club"], [7.2, "Quality Operator"], [7.4, "Standout"], [7.5, "Top Performer"], [7.6, "Class Act"], [7.8, "Elite Operator"], [8.0, "Eight Club"], [8.2, "World-Class Average"], [8.5, "Phenomenon"], [8.8, "Generational Talent"], [9.0, "Nine Club"], [9.3, "Beyond Elite"], [9.5, "Perfection Adjacent"]],
+    steps: [[5.8, "Squad Level"], [6.0, "Solid Pro"], [6.2, "Dependable Pro"], [6.4, "Above Par"], [6.6, "Quality Operator"], [6.8, "Standout"], [7.0, "Seven Club"], [7.2, "Class Act"], [7.5, "Elite Operator"], [7.8, "Phenomenon"], [8.0, "Eight Club"]],
   },
   {
     id: "peak-rating", family: "rating", describe: (t) => `Post a ${t.toFixed(1)}+ match rating`,
     metric: (c) => p(c).rating.best,
-    steps: [[7, "Good Day"], [7.5, "Great Day"], [8, "Statement Game"], [8.5, "Masterclass"], [9, "Virtuoso"], [9.5, "Transcendent"], [10, "Perfect 10"]],
+    steps: [[6.5, "Good Day"], [7, "Great Day"], [7.5, "Statement Game"], [8, "Masterclass"], [8.5, "Virtuoso"], [9, "Perfect Night"]],
   },
   {
-    id: "nines", family: "rating", describe: (t) => `Rate 9.0+ in ${t} match${t === 1 ? "" : "es"}`,
-    metric: (c) => p(c).rating.ninePlus,
-    steps: [[1, "Nine-Point Night"], [3, "Repeat Virtuoso"], [5, "Virtuoso Collection"], [10, "Nine Machine"], [20, "Masterpiece Gallery"], [50, "The Louvre"]],
-  },
-  {
-    id: "tens", family: "rating", describe: (t) => `Earn a perfect 10 ${t} time${t === 1 ? "" : "s"}`,
-    metric: (c) => p(c).rating.perfectTens,
-    steps: [[1, "Flawless"], [2, "Twice Perfect"], [3, "Perfection Trilogy"], [5, "Perfect Hand"], [10, "Perfection Itself"]],
+    id: "sevens", family: "rating", describe: (t) => `Rate 7.0+ in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => p(c).rating.sevenPlus,
+    steps: [[1, "First Seven"], [5, "Seven Collector"], [10, "Seven Specialist"], [25, "Seven Factory"], [50, "Seven Habit"], [100, "Hundred Sevens"]],
   },
   {
     id: "eights", family: "rating", describe: (t) => `Rate 8.0+ in ${t} match${t === 1 ? "" : "es"}`,
     metric: (c) => p(c).rating.eightPlus,
-    steps: [[1, "First Eight"], [5, "Eight Collector"], [10, "Eight Specialist"], [25, "Eight Factory"], [50, "Elite Habit"], [100, "Hundred Eights"]],
+    steps: [[1, "First Eight"], [3, "Eight Collector"], [5, "Eight Specialist"], [10, "Eight Factory"], [20, "Eight Machine"]],
+  },
+  {
+    id: "nines", family: "rating", describe: (t) => `Rate 9.0+ in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => p(c).rating.ninePlus,
+    steps: [[1, "Nine-Point Night"], [2, "Repeat Virtuoso"], [3, "Virtuoso Collection"], [5, "Masterpiece Gallery"]],
   },
   {
     id: "gpa", family: "rates", describe: (t) => `Average ${t} goals per appearance (5+ apps)`,
@@ -338,7 +347,7 @@ const LADDERS: Ladder[] = [
   {
     id: "shine-score", family: "rating", describe: (t) => `Score and rate 8.0+ in ${t} match${t === 1 ? "" : "es"}`,
     metric: (c) => p(c).timeline.filter((t) => t.goals > 0 && (t.rating ?? 0) >= 8).length,
-    steps: [[1, "Scored & Shone"], [5, "Statement Scorer"], [10, "Star Striker"], [25, "Showtime Regular"]],
+    steps: [[1, "Scored & Shone"], [3, "Statement Scorer"], [5, "Star Striker"], [10, "Showtime Regular"]],
   },
   {
     id: "match-winners", family: "clutch", describe: (t) => `Score in ${t} one-goal win${t === 1 ? "" : "s"}`,
@@ -406,9 +415,9 @@ const LADDERS: Ladder[] = [
     steps: [[1, "Thriller"], [5, "Entertainer"], [10, "Box Office"]],
   },
   {
-    id: "silent-maestro", family: "rating", describe: (t) => `Rate 9.0+ without a goal or assist ${t} time${t === 1 ? "" : "s"}`,
+    id: "silent-maestro", family: "rating", describe: (t) => `Rate 7.0+ without a goal or assist ${t} time${t === 1 ? "" : "s"}`,
     metric: (c) => p(c).silentMaestro,
-    steps: [[1, "Silent Maestro"], [3, "Unsung Hero"], [5, "Invisible Genius"]],
+    steps: [[1, "Silent Maestro"], [3, "Unsung Hero"], [5, "Quiet Excellence"], [10, "Invisible Genius"]],
   },
   {
     id: "clean-sheets", family: "defence", describe: (t) => `Keep ${t} clean sheet${t === 1 ? "" : "s"} (started or 60+ minutes)`,
@@ -439,6 +448,78 @@ const LADDERS: Ladder[] = [
     id: "defender-assists", family: "defence", describe: (t) => `Provide ${t} assist${t === 1 ? "" : "s"} as a defender or keeper`,
     metric: (c) => (["CB", "LB", "RB", "GK"].includes(c.position ?? "") ? p(c).assists : null),
     steps: [[1, "Overlap"], [3, "Attacking Full-Back"], [5, "Wing-Back Supreme"], [10, "Playmaking Defender"], [20, "Total Footballer"]],
+  },
+  // ----- Defending: judged on the defensive rating scale (6.5 very solid, 7.0 a masterclass) -----
+  {
+    id: "def-solid", family: "defence", describe: (t) => `Rate 6.5+ as a defender, keeper or DM in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => onlyFor(c, DEFENSIVE, () => ratedAtLeast(c, 6.5)),
+    steps: [[1, "Solid Shift"], [5, "Reliable Back"], [10, "Defensive Pillar"], [25, "Defensive Cornerstone"], [50, "Wall of Fame"]],
+  },
+  {
+    id: "def-seven", family: "defence", describe: (t) => `Rate 7.0+ as a defender, keeper or DM in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => onlyFor(c, DEFENSIVE, () => ratedAtLeast(c, 7)),
+    steps: [[1, "Defensive Masterclass"], [3, "Lockdown Artist"], [5, "Defensive Virtuoso"], [10, "Untouchable at the Back"]],
+  },
+  {
+    id: "def-avg", family: "defence", describe: (t) => `Average ${t.toFixed(1)}+ as a defender, keeper or DM (5+ rated games)`,
+    metric: (c) => onlyFor(c, DEFENSIVE, () => gate(p(c).rating.rated >= 5, p(c).rating.avg)),
+    steps: [[5.6, "Steady at the Back"], [5.8, "Composed"], [6.0, "Commanding"], [6.2, "Rock Solid"], [6.4, "Elite Defender"], [6.6, "Defensive Icon"]],
+  },
+  {
+    id: "def-motm", family: "defence", describe: (t) => `Win Man of the Match as a defender, keeper or DM ${t} time${t === 1 ? "" : "s"}`,
+    metric: (c) => onlyFor(c, DEFENSIVE, () => p(c).motm),
+    steps: [[1, "Defensive Star"], [3, "Back-Line Hero"], [5, "Defensive MVP"]],
+  },
+  {
+    id: "def-tight", family: "defence", describe: (t) => `Concede 1 or fewer in ${t} games as a defender, keeper or DM (started or 60+)`,
+    metric: (c) => onlyFor(c, DEFENSIVE, () => tl(c).filter((t) => onPitch(t) && t.goalsAgainst !== null && t.goalsAgainst <= 1).length),
+    steps: [[5, "Tight Ship"], [10, "Organised Unit"], [25, "Disciplined"], [50, "Backbone"], [100, "Hundred Tight Games"]],
+  },
+  {
+    id: "cs-wins", family: "defence", describe: (t) => `Keep a clean sheet in ${t} win${t === 1 ? "" : "s"} (started or 60+)`,
+    metric: (c) => tl(c).filter((t) => onPitch(t) && t.result === "W" && t.goalsAgainst === 0).length,
+    steps: [[1, "Job Done"], [5, "Professional"], [10, "Clean Winners"], [25, "Shutout Specialist"]],
+  },
+  {
+    id: "one-nil", family: "defence", describe: (t) => `Win 1–0 ${t} time${t === 1 ? "" : "s"} (started or 60+)`,
+    metric: (c) => tl(c).filter((t) => onPitch(t) && t.goalsFor === 1 && t.goalsAgainst === 0).length,
+    steps: [[1, "Uno a Zero"], [3, "Grind It Out"], [5, "Masters of 1–0"]],
+  },
+  // ----- Midfield: CDM, CM and CAM, judged on the midfield rating scale -----
+  {
+    id: "mid-solid", family: "midfield", describe: (t) => `Rate 6.5+ as a midfielder in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => ratedAtLeast(c, 6.5)),
+    steps: [[1, "Tidy Shift"], [5, "Engine"], [10, "Heartbeat"], [25, "Midfield Metronome"], [50, "Midfield General"]],
+  },
+  {
+    id: "mid-seven", family: "midfield", describe: (t) => `Rate 7.0+ as a midfielder in ${t} match${t === 1 ? "" : "es"}`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => ratedAtLeast(c, 7)),
+    steps: [[1, "Midfield Masterclass"], [3, "Run the Show"], [5, "Pulling Strings"], [10, "Midfield Maestro"]],
+  },
+  {
+    id: "mid-avg", family: "midfield", describe: (t) => `Average ${t.toFixed(1)}+ as a midfielder (5+ rated games)`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => gate(p(c).rating.rated >= 5, p(c).rating.avg)),
+    steps: [[5.8, "Ticking Over"], [6.0, "Reliable Midfielder"], [6.2, "Controller"], [6.4, "Dictator"], [6.6, "Midfield Elite"], [6.8, "Midfield Icon"]],
+  },
+  {
+    id: "mid-assists", family: "midfield", describe: (t) => `Provide ${t} assist${t === 1 ? "" : "s"} as a midfielder`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => p(c).assists),
+    steps: [[1, "Midfield Feed"], [5, "Pass Master"], [10, "Midfield Creator"], [25, "Orchestrator"], [50, "Maestro"]],
+  },
+  {
+    id: "mid-goals", family: "midfield", describe: (t) => `Score ${t} goal${t === 1 ? "" : "s"} as a midfielder`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => p(c).goals),
+    steps: [[1, "Arriving Late"], [5, "Box Crasher"], [10, "Goalscoring Midfielder"], [25, "Midfield Goal Machine"]],
+  },
+  {
+    id: "mid-wins", family: "midfield", describe: (t) => `Win ${t} match${t === 1 ? "" : "es"} as a starting midfielder`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => tl(c).filter((t) => t.started && t.result === "W").length),
+    steps: [[5, "Winning Midfield"], [10, "Control & Win"], [25, "Midfield Winner"], [50, "Midfield Dynasty"]],
+  },
+  {
+    id: "mid-motm", family: "midfield", describe: (t) => `Win Man of the Match as a midfielder ${t} time${t === 1 ? "" : "s"}`,
+    metric: (c) => onlyFor(c, MIDFIELD, () => p(c).motm),
+    steps: [[1, "Midfield Star"], [3, "Midfield Headliner"], [5, "Midfield MVP"]],
   },
   {
     id: "ovr", family: "attributes", describe: (t) => `Reach ${t} overall`,
@@ -492,12 +573,12 @@ const venueLine = (c: KeywordContext, k: string) => c.profile.splits.venue.find(
 const FEATS: Feat[] = [
   { id: "feat:debut-goal", name: "Debut Goal", description: "Score on your first appearance", family: "feat", rarity: "rare", test: (c) => (tl(c)[0]?.goals ?? 0) > 0 },
   { id: "feat:debut-star", name: "Debut Star", description: "Win Man of the Match on debut", family: "feat", rarity: "epic", test: (c) => tl(c)[0]?.motm ?? false },
-  { id: "feat:dream-debut", name: "Dream Debut", description: "Rate 8.0+ on debut", family: "feat", rarity: "rare", test: (c) => (tl(c)[0]?.rating ?? 0) >= 8 },
+  { id: "feat:dream-debut", name: "Dream Debut", description: "Rate 7.5+ on debut", family: "feat", rarity: "rare", test: (c) => (tl(c)[0]?.rating ?? 0) >= 7.5 },
   { id: "feat:instant-impact", name: "Instant Impact", description: "Score within your first three appearances", family: "feat", rarity: "common", test: (c) => tl(c).slice(0, 3).some((t) => t.goals > 0) },
   { id: "feat:late-bloomer", name: "Late Bloomer", description: "First goal arrives after 10+ appearances", family: "feat", rarity: "rare", test: (c) => tl(c).findIndex((t) => t.goals > 0) >= 10 },
   { id: "feat:hattrick-star", name: "Hat-Trick & Star", description: "Hat-trick and Man of the Match in one game", family: "feat", rarity: "epic", test: (c) => anyMatch(c, (t) => t.goals >= 3 && t.motm) },
   { id: "feat:double-double", name: "Double Double", description: "2+ goals and 2+ assists in one game", family: "feat", rarity: "epic", test: (c) => anyMatch(c, (t) => t.goals >= 2 && t.assists >= 2) },
-  { id: "feat:perfect-storm", name: "Perfect Storm", description: "A 10 rating, a goal and Man of the Match together", family: "feat", rarity: "mythic", test: (c) => anyMatch(c, (t) => (t.rating ?? 0) >= 10 && t.goals > 0 && t.motm) },
+  { id: "feat:perfect-storm", name: "Perfect Storm", description: "A 9.0 rating, a goal and Man of the Match together", family: "feat", rarity: "mythic", test: (c) => anyMatch(c, (t) => (t.rating ?? 0) >= 9 && t.goals > 0 && t.motm) },
   { id: "feat:five-involvements", name: "One-Man Show", description: "5+ goal involvements in a single match", family: "feat", rarity: "legendary", test: (c) => anyMatch(c, (t) => t.goals + t.assists >= 5) },
   { id: "feat:sub-hattrick", name: "Bench Hat-Trick", description: "Score a hat-trick after coming on as a sub", family: "feat", rarity: "legendary", test: (c) => anyMatch(c, (t) => !t.started && t.goals >= 3) },
   { id: "feat:redemption", name: "Redemption Arc", description: "Win Man of the Match straight after a sub-6 rating", family: "feat", rarity: "epic", test: (c) => tl(c).some((t, i) => i > 0 && t.motm && (tl(c)[i - 1]!.rating ?? 10) < 6) },
@@ -507,19 +588,19 @@ const FEATS: Feat[] = [
   { id: "feat:boxing-day", name: "Boxing Day Hero", description: "Score on 26 December", family: "calendar", rarity: "epic", test: (c) => anyMatch(c, (t) => t.goals > 0 && t.date.slice(5, 10) === "12-26") },
   { id: "feat:new-year", name: "New Year, New Goal", description: "Score on 1 January", family: "calendar", rarity: "epic", test: (c) => anyMatch(c, (t) => t.goals > 0 && t.date.slice(5, 10) === "01-01") },
   { id: "feat:friday-lights", name: "Friday Night Lights", description: "Score on a Friday", family: "calendar", rarity: "common", test: (c) => anyMatch(c, (t) => t.goals > 0 && new Date(t.date).getUTCDay() === 5) },
-  { id: "feat:rollercoaster", name: "Rollercoaster", description: "Rating spread of 1.5+ across 8+ rated games", family: "rating", rarity: "rare", test: (c) => c.profile.rating.rated >= 8 && (c.profile.rating.stdDev ?? 0) >= 1.5 },
+  { id: "feat:rollercoaster", name: "Rollercoaster", description: "Rating spread of 1.0+ across 8+ rated games", family: "rating", rarity: "rare", test: (c) => c.profile.rating.rated >= 8 && (c.profile.rating.stdDev ?? 0) >= 1 },
   { id: "feat:metronome", name: "Metronomic", description: "Rating spread of 0.4 or less across 8+ rated games", family: "rating", rarity: "epic", test: (c) => c.profile.rating.rated >= 8 && (c.profile.rating.stdDev ?? 9) <= 0.4 },
   { id: "feat:slow-burner", name: "Slow Burner", description: "Ratings trending upward across 8+ rated games", family: "rating", rarity: "rare", test: (c) => c.profile.rating.rated >= 8 && (c.profile.rating.trend ?? 0) >= 0.05 },
   { id: "feat:on-fire", name: "Currently On Fire", description: "Scored in each of the last 3+ appearances", family: "streaks", rarity: "epic", test: (c) => c.profile.streaks.scoring.current >= 3 },
   { id: "feat:hot-hand", name: "Hot Hand", description: "G+A in each of the last 5+ appearances", family: "streaks", rarity: "epic", test: (c) => c.profile.streaks.contributing.current >= 5 },
   { id: "feat:purple-now", name: "Peaking", description: "Last-5 average at least 0.5 above career average", family: "rating", rarity: "rare", test: (c) => c.profile.rating.rated >= 8 && (c.profile.rating.last5 ?? 0) - (c.profile.rating.avg ?? 99) >= 0.5 },
   { id: "feat:cold-spell", name: "Cold Spell", description: "No goal or assist in the last 5+ appearances", family: "streaks", rarity: "common", test: (c) => c.profile.streaks.blank.current >= 5 },
-  { id: "feat:big-game-temperament", name: "Winner's Temperament", description: "Average 8.0+ in wins (3+ rated wins)", family: "results", rarity: "epic", test: (c) => tl(c).filter((t) => t.result === "W" && t.rating !== null).length >= 3 && (c.profile.record.ratingByResult.W ?? 0) >= 8 },
-  { id: "feat:leader-in-defeat", name: "Leader in Defeat", description: "Average 7.0+ in losses (3+ rated losses)", family: "results", rarity: "epic", test: (c) => tl(c).filter((t) => t.result === "L" && t.rating !== null).length >= 3 && (c.profile.record.ratingByResult.L ?? 0) >= 7 },
+  { id: "feat:big-game-temperament", name: "Winner's Temperament", description: "Average 7.0+ in wins (3+ rated wins)", family: "results", rarity: "epic", test: (c) => tl(c).filter((t) => t.result === "W" && t.rating !== null).length >= 3 && (c.profile.record.ratingByResult.W ?? 0) >= 7 },
+  { id: "feat:leader-in-defeat", name: "Leader in Defeat", description: "Average 6.3+ in losses (3+ rated losses)", family: "results", rarity: "epic", test: (c) => tl(c).filter((t) => t.result === "L" && t.rating !== null).length >= 3 && (c.profile.record.ratingByResult.L ?? 0) >= 6.3 },
   { id: "feat:fortress-keeper", name: "Fortress Keeper", description: "3+ Man of the Match awards at home", family: "venue", rarity: "rare", test: (c) => (venueLine(c, "HOME")?.motm ?? 0) >= 3 },
   { id: "feat:away-hero", name: "Away-Day Hero", description: "3+ Man of the Match awards away", family: "venue", rarity: "rare", test: (c) => (venueLine(c, "AWAY")?.motm ?? 0) >= 3 },
-  { id: "feat:home-bird", name: "Home Bird", description: "Home average 0.7+ above away (3+ of each)", family: "venue", rarity: "common", test: (c) => { const h = venueLine(c, "HOME"); const a = venueLine(c, "AWAY"); return !!h && !!a && h.apps >= 3 && a.apps >= 3 && (h.avgRating ?? 0) - (a.avgRating ?? 99) >= 0.7; } },
-  { id: "feat:road-runner", name: "Road Runner", description: "Away average 0.7+ above home (3+ of each)", family: "venue", rarity: "rare", test: (c) => { const h = venueLine(c, "HOME"); const a = venueLine(c, "AWAY"); return !!h && !!a && h.apps >= 3 && a.apps >= 3 && (a.avgRating ?? 0) - (h.avgRating ?? 99) >= 0.7; } },
+  { id: "feat:home-bird", name: "Home Bird", description: "Home average 0.5+ above away (3+ of each)", family: "venue", rarity: "common", test: (c) => { const h = venueLine(c, "HOME"); const a = venueLine(c, "AWAY"); return !!h && !!a && h.apps >= 3 && a.apps >= 3 && (h.avgRating ?? 0) - (a.avgRating ?? 99) >= 0.5; } },
+  { id: "feat:road-runner", name: "Road Runner", description: "Away average 0.5+ above home (3+ of each)", family: "venue", rarity: "rare", test: (c) => { const h = venueLine(c, "HOME"); const a = venueLine(c, "AWAY"); return !!h && !!a && h.apps >= 3 && a.apps >= 3 && (a.avgRating ?? 0) - (h.avgRating ?? 99) >= 0.5; } },
   { id: "feat:iron-ninety", name: "Iron Ninety", description: "Play the full 90 in 10+ matches", family: "minutes", rarity: "rare", test: (c) => tl(c).filter((t) => (t.minutes ?? 0) >= 90).length >= 10 },
   { id: "feat:all-rounder", name: "All-Rounder", description: "FIN, CRE and IMP all 65+", family: "attributes", rarity: "epic", test: (c) => !!c.attrs && c.attrs.FIN >= 65 && c.attrs.CRE >= 65 && c.attrs.IMP >= 65 },
   { id: "feat:specialist", name: "Specialist", description: "One attribute 85+, every other 60 or below", family: "attributes", rarity: "epic", test: (c) => { if (!c.attrs) return false; const v = cardKeys(c.position ?? "UNKNOWN").map((k) => c.attrs![k]).sort((a, b) => b - a); return v[0]! >= 85 && v[1]! <= 60; } },
@@ -527,7 +608,22 @@ const FEATS: Feat[] = [
   { id: "feat:pure-scorer", name: "Pure Scorer", description: "10+ goals with assists at most a fifth of that", family: "goals", rarity: "rare", test: (c) => c.profile.goals >= 10 && c.profile.assists <= c.profile.goals / 5 },
   { id: "feat:pure-creator", name: "Pure Creator", description: "10+ assists with goals at most a fifth of that", family: "assists", rarity: "rare", test: (c) => c.profile.assists >= 10 && c.profile.goals <= c.profile.assists / 5 },
   { id: "feat:twin-threat", name: "Twin Threat", description: "10+ goals and assists within two of each other", family: "ga", rarity: "epic", test: (c) => c.profile.goals >= 10 && Math.abs(c.profile.goals - c.profile.assists) <= 2 },
-  { id: "feat:no-bad-days", name: "No Bad Days", description: "10+ rated games without dropping below 6.0", family: "rating", rarity: "legendary", test: (c) => c.profile.rating.rated >= 10 && (c.profile.rating.worst ?? 0) >= 6 },
+  { id: "feat:no-bad-days", name: "No Bad Days", description: "10+ rated games without dropping below 5.5", family: "rating", rarity: "legendary", test: (c) => c.profile.rating.rated >= 10 && (c.profile.rating.worst ?? 0) >= 5.5 },
+  // Defending
+  { id: "feat:keeper-hero", name: "Keeper Hero", description: "Win Man of the Match as a goalkeeper", family: "defence", rarity: "legendary", test: (c) => c.position === "GK" && c.profile.motm > 0 },
+  { id: "feat:keeper-assist", name: "Keeper Assist", description: "Assist a goal as a goalkeeper", family: "defence", rarity: "legendary", test: (c) => c.position === "GK" && c.profile.assists > 0 },
+  { id: "feat:shutout-star", name: "Shutout Star", description: "Clean sheet and Man of the Match in one game as a defender, keeper or DM", family: "defence", rarity: "epic", test: (c) => DEFENSIVE.includes(c.position ?? "") && anyMatch(c, (t) => t.motm && t.goalsAgainst === 0) },
+  { id: "feat:clean-debut", name: "Clean-Sheet Debut", description: "Keep a clean sheet on debut as a defender, keeper or DM", family: "defence", rarity: "rare", test: (c) => DEFENSIVE.includes(c.position ?? "") && !!tl(c)[0] && onPitch(tl(c)[0]!) && tl(c)[0]!.goalsAgainst === 0 },
+  { id: "feat:defensive-brace", name: "Defensive Brace", description: "Score twice in one game as a defender or keeper", family: "defence", rarity: "legendary", test: (c) => ["GK", "CB", "LB", "RB"].includes(c.position ?? "") && anyMatch(c, (t) => t.goals >= 2) },
+  { id: "feat:wall-in-defeat", name: "Wall in Defeat", description: "Rate 6.5+ in a loss as a defender, keeper or DM", family: "defence", rarity: "rare", test: (c) => DEFENSIVE.includes(c.position ?? "") && anyMatch(c, (t) => t.result === "L" && (t.rating ?? 0) >= 6.5) },
+  { id: "feat:clean-and-score", name: "Both Ends", description: "Score and keep a clean sheet in the same game as a defender or DM", family: "defence", rarity: "epic", test: (c) => ["CB", "LB", "RB", "CDM"].includes(c.position ?? "") && anyMatch(c, (t) => t.goals > 0 && t.goalsAgainst === 0) },
+  // Midfield
+  { id: "feat:box-to-box", name: "Box-to-Box", description: "Goal, assist and 7.0+ in one game as a midfielder", family: "midfield", rarity: "epic", test: (c) => MIDFIELD.includes(c.position ?? "") && anyMatch(c, (t) => t.goals > 0 && t.assists > 0 && (t.rating ?? 0) >= 7) },
+  { id: "feat:anchor", name: "The Anchor", description: "Rate 6.5+ in a clean-sheet win as a CDM", family: "midfield", rarity: "rare", test: (c) => c.position === "CDM" && anyMatch(c, (t) => t.result === "W" && t.goalsAgainst === 0 && (t.rating ?? 0) >= 6.5) },
+  { id: "feat:deep-playmaker", name: "Deep-Lying Playmaker", description: "3+ assists as a CDM", family: "midfield", rarity: "rare", test: (c) => c.position === "CDM" && c.profile.assists >= 3 },
+  { id: "feat:midfield-engine", name: "Ninety-Minute Engine", description: "Play the full 90 in 10+ matches as a midfielder", family: "midfield", rarity: "rare", test: (c) => MIDFIELD.includes(c.position ?? "") && tl(c).filter((t) => (t.minutes ?? 0) >= 90).length >= 10 },
+  { id: "feat:double-creator", name: "Midfield Double Feed", description: "2+ assists in one game as a midfielder", family: "midfield", rarity: "rare", test: (c) => MIDFIELD.includes(c.position ?? "") && anyMatch(c, (t) => t.assists >= 2) },
+  { id: "feat:midfield-brace", name: "Midfield Brace", description: "Score twice in one game as a midfielder", family: "midfield", rarity: "epic", test: (c) => MIDFIELD.includes(c.position ?? "") && anyMatch(c, (t) => t.goals >= 2) },
   { id: "feat:ever-improving", name: "Ever-Improving", description: "Each season's average higher than the last (3+ seasons)", family: "career", rarity: "legendary", test: (c) => { const s = c.profile.splits.season.filter((x) => x.avgRating !== null).sort((a, b) => a.key.localeCompare(b.key)); return s.length >= 3 && s.every((x, i) => i === 0 || (x.avgRating as number) > (s[i - 1]!.avgRating as number)); } },
 ];
 
@@ -569,7 +665,7 @@ export const DYNAMIC_TEMPLATES: DynamicTemplate[] = [
   { id: "opp-nemesis", pattern: "{Opponent} Nemesis", description: "5+ goals against one opponent", family: "rivalry", rarity: "epic" },
   { id: "opp-executioner", pattern: "{Opponent} Executioner", description: "10+ goals against one opponent", family: "rivalry", rarity: "legendary" },
   { id: "opp-unbeaten", pattern: "Never Lost to {Opponent}", description: "3+ meetings, zero defeats", family: "rivalry", rarity: "rare" },
-  { id: "opp-specialist", pattern: "{Opponent} Specialist", description: "8.0+ average against one opponent (2+ meetings)", family: "rivalry", rarity: "epic" },
+  { id: "opp-specialist", pattern: "{Opponent} Specialist", description: "7.0+ average against one opponent (2+ meetings)", family: "rivalry", rarity: "epic" },
   { id: "opp-showman", pattern: "{Opponent} Showman", description: "2+ Man of the Match awards against one opponent", family: "rivalry", rarity: "epic" },
   { id: "day-specialist", pattern: "{Weekday} Specialist", description: "5+ goals on one weekday, 40%+ of your total", family: "calendar", rarity: "rare" },
   // Season honours (a season is one calendar month); see ./honours.
@@ -610,7 +706,7 @@ function dynamicKeywords(c: KeywordContext): Keyword[] {
     else if (o.goals >= 5) add("opp-nemesis", o.key, `${o.label} Nemesis`);
     else if (o.goals >= 3) add("opp-tormentor", o.key, `${o.label} Tormentor`);
     if (o.apps >= 3 && o.losses === 0 && o.wins + o.draws === o.apps) add("opp-unbeaten", o.key, `Never Lost to ${o.label}`);
-    if (o.apps >= 2 && (o.avgRating ?? 0) >= 8) add("opp-specialist", o.key, `${o.label} Specialist`);
+    if (o.apps >= 2 && (o.avgRating ?? 0) >= 7) add("opp-specialist", o.key, `${o.label} Specialist`);
     if (o.motm >= 2) add("opp-showman", o.key, `${o.label} Showman`);
   }
   for (const d of c.profile.splits.weekday) {

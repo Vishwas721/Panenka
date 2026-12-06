@@ -149,6 +149,8 @@ Relative attributes are re-standardised across the squad and mapped with `70 + 2
 Fixed keywords (see the Codex for the live count) plus 24 dynamic templates:
 
 - **Ladders**: one metric, many named thresholds (goals, assists, apps, MOTM, clean sheets, goals conceded, defender goals/assists, hauls, streaks, average/peak rating, efficiency rates, win rate, minutes, bench impact, home/away, opponents, seasons, calendar, attributes, OVR). Rarity rises along each ladder: common → rare → epic → legendary → mythic.
+- **Rating thresholds follow eFootball's scale**: 6.0 is decent, 6.5 very solid, 7.0 a great game, 8.0+ rare, 9.0 the realistic ceiling (no 9.5/10 keywords). Rating keywords count 7.0+ and 8.0+ games, "Silent Maestro" is 7.0+ without a goal or assist.
+- **Defending** (GK/CB/full-backs/CDM) and **Midfield** (CDM/CM/CAM) keywords use their own lower bars (6.5+ solid, 7.0+ masterclass, averages from 5.6/5.8) plus clean-sheet wins, 1–0 wins, conceding ≤1, MOTM, assists, goals, wins and feats (Keeper Hero, Shutout Star, Box-to-Box, The Anchor, Deep-Lying Playmaker…).
 - **Feats**: one-off conditions (debut goal, hat-trick + MOTM, perfect storm, redemption arc, no bad days…).
 - **Archetypes**: the player's play-style title after 5+ apps.
 - **Dynamic**: minted per opponent (Tormentor/Nemesis/Executioner, Never Lost to X…), weekday, and season honours, plus all-time squad leaders. Ties share honours. Archived players are excluded from squad honours.

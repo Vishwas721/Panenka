@@ -8,6 +8,7 @@ import {
   Target, Handshake, Zap, Shirt, Star, Flame, TrendingUp, Gauge, Trophy, Timer, Armchair,
   Home, Swords, Landmark, Crosshair, CalendarDays, Hexagon, Fingerprint, Medal, Crown,
   Skull, Award, Moon, Shield, type LucideIcon,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Family, Rarity, Keyword, KeywordDef } from "@/lib/stats/keywords";
@@ -253,6 +254,7 @@ export const FAMILY_ICONS: Record<Family, LucideIcon> = {
   season: Trophy,
   month: Moon,
   defence: Shield,
+  midfield: Workflow,
 };
 
 export const RARITY_LABEL: Record<Rarity, string> = {

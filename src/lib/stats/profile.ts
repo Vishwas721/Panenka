@@ -81,6 +81,8 @@ export interface RatingProfile {
   /** Rating change per match from a least-squares fit; positive = improving. */
   trend: number | null;
   sevenPlusPct: number | null;
+  /** Games rated 7.0+: a great game on eFootball's scale. */
+  sevenPlus: number;
   eightPlus: number;
   ninePlus: number;
   perfectTens: number;
@@ -390,14 +392,16 @@ export function buildProfile(records: MatchRecord[]): PlayerProfile {
   // Ratings
   const ratings = sorted.map((r) => r.rating).filter((x): x is number => x !== null);
   const recentRatings = [...ratings].reverse();
+  // Half-point buckets: eFootball rates in 0.5 steps and rarely goes above 8.
   const buckets = [
     { label: "<5", min: 0, max: 5 },
-    { label: "5", min: 5, max: 6 },
-    { label: "6", min: 6, max: 7 },
-    { label: "7", min: 7, max: 8 },
-    { label: "8", min: 8, max: 9 },
-    { label: "9", min: 9, max: 10 },
-    { label: "10", min: 10, max: 11 },
+    { label: "5", min: 5, max: 5.5 },
+    { label: "5.5", min: 5.5, max: 6 },
+    { label: "6", min: 6, max: 6.5 },
+    { label: "6.5", min: 6.5, max: 7 },
+    { label: "7", min: 7, max: 7.5 },
+    { label: "7.5", min: 7.5, max: 8 },
+    { label: "8+", min: 8, max: 11 },
   ];
   const avgRating = mean(ratings);
   const sd = stdDev(ratings);
@@ -415,6 +419,7 @@ export function buildProfile(records: MatchRecord[]): PlayerProfile {
       return s === null ? null : round(s, 3);
     })(),
     sevenPlusPct: ratings.length ? round(ratings.filter((x) => x >= 7).length / ratings.length, 3) : null,
+    sevenPlus: ratings.filter((x) => x >= 7).length,
     eightPlus: ratings.filter((x) => x >= 8).length,
     ninePlus: ratings.filter((x) => x >= 9).length,
     perfectTens: ratings.filter((x) => x >= 10).length,
@@ -573,7 +578,8 @@ export function buildProfile(records: MatchRecord[]): PlayerProfile {
       motm: count((t) => !t.started && t.motm),
     },
     bounceBacks,
-    silentMaestro: count((t) => (t.rating ?? 0) >= 9 && t.goals + t.assists === 0),
+    // 7.0+ without a goal or assist: a great all-round game on eFootball's scale.
+    silentMaestro: count((t) => (t.rating ?? 0) >= 7 && t.goals + t.assists === 0),
     bestPerformances: byScore.slice(0, 5),
     worstPerformance: byScore.length > 1 ? byScore[byScore.length - 1]! : null,
     timeline,
