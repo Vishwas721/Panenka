@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSeasonsOverview } from "@/server/services/insights.service";
 import { Masthead, SectionHeading, EmptyState } from "@/components/pk/kit";
-import { BallonDorRace, BallonHistory, BallonTable } from "@/components/ballon-dor/ballon-dor";
+import { BallonChasers, BallonDorRace, BallonHistory, BallonTable } from "@/components/ballon-dor/ballon-dor";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -46,13 +46,18 @@ export default async function BallonDorPage() {
         <BallonDorRace race={ballonDor} players={players} current={current.current} />
       </section>
 
+      <section id="chasing" className="mb-16 scroll-mt-20">
+        <SectionHeading index="02" title="Chasing pack" note={`live points, under ${ballonDor.minApps} games`} />
+        <BallonChasers race={ballonDor} players={players} />
+      </section>
+
       <section className="mb-16">
-        <SectionHeading index="02" title="All-time table" note="wins, then every place to 10th" />
+        <SectionHeading index="03" title="All-time table" note="wins, then every place to 10th" />
         <BallonTable rows={ballonTable} players={players} />
       </section>
 
       <section>
-        <SectionHeading index="03" title="Past seasons" note="final top ten" />
+        <SectionHeading index="04" title="Past seasons" note="final top ten" />
         <BallonHistory seasons={seasons} players={players} />
       </section>
     </>
